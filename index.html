@@ -367,20 +367,24 @@ async function reportSpreadsheet(list){
   const images=[];
   for(let i=0;i<list.length;i++){
     const photo=list[i].photo;
-    if(photo&&typeof photo.size==='number'&&typeof photo.arrayBuffer==='function')images.push({row:i+2,data:new Uint8Array(await photo.arrayBuffer())});
+    if(photo&&typeof photo.size==='number'&&typeof photo.arrayBuffer==='function'){
+      const bitmap=await createImageBitmap(photo),scale=Math.min(1,144/bitmap.width,90/bitmap.height);
+      images.push({row:i+2,data:new Uint8Array(await photo.arrayBuffer()),cx:Math.round(bitmap.width*scale*9525),cy:Math.round(bitmap.height*scale*9525)});
+      bitmap.close();
+    }
   }
   const imageRows=new Set(images.map(image=>image.row));
   const rows=list.map((e,i)=>[fmtT(e.time),e.worker,e.route,e.km,e.shift,e.cond,e.type,e.gps||'',e.desc,imageRows.has(i+2)?'':'Không có ảnh']);
   const refs=headers.map((_,i)=>String.fromCharCode(65+i));
   const cell=(ref,value,style)=>`<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
-  const headerRow=`<row r="1" ht="40" customHeight="1">${headers.map((value,i)=>cell(`${refs[i]}1`,value,1)).join('')}</row>`;
-  const widths=[20,22,14,15,14,18,25,20,48,22];
+  const headerRow=`<row r="1" ht="52.5" customHeight="1">${headers.map((value,i)=>cell(`${refs[i]}1`,value,1)).join('')}</row>`;
+  const widths=[20,19,15.3,17.1,12.4,19,21.9,22.9,41.9,22];
   const columns=widths.map((width,i)=>`<col min="${i+1}" max="${i+1}" width="${width}" customWidth="1"/>`).join('');
   const dataRows=rows.map((row,rowIndex)=>{
-    const height=Math.max(imageRows.has(rowIndex+2)?104:32,...row.map((value,i)=>Math.ceil(String(value??'').length/(widths[i]*0.85))*18+8));
-    return `<row r="${rowIndex+2}" ht="${height}" customHeight="1">${row.map((value,i)=>cell(`${refs[i]}${rowIndex+2}`,value,2)).join('')}</row>`;
+    const height=Math.max(imageRows.has(rowIndex+2)?104:56.25,...row.map((value,i)=>Math.ceil(String(value??'').length/(widths[i]*0.85))*21+8));
+    return `<row r="${rowIndex+2}" ht="${height}" customHeight="1">${row.map((value,i)=>cell(`${refs[i]}${rowIndex+2}`,value,i===8?3:2)).join('')}</row>`;
   }).join('');
-  const imageDrawings=images.map((image,index)=>`<xdr:oneCellAnchor><xdr:from><xdr:col>9</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>${image.row-1}</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="1371600" cy="838200"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${index+1}" name="Anh hien truong ${index+1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rIdImg${index+1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`).join('');
+  const imageDrawings=images.map((image,index)=>`<xdr:oneCellAnchor><xdr:from><xdr:col>9</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>${image.row-1}</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="${image.cx}" cy="${image.cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${index+1}" name="Anh hien truong ${index+1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rIdImg${index+1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`).join('');
   const drawing=images.length?`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${imageDrawings}</xdr:wsDr>`:'';
   const sheetDrawingRel=images.length?`<drawing r:id="rIdDrawing"/>`:'';
   const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -399,11 +403,11 @@ async function reportSpreadsheet(list){
 </worksheet>`;
   const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <fonts count="2"><font><name val="Calibri"/><sz val="14"/></font><font><name val="Calibri"/><b/><color rgb="FFFFFFFF"/><sz val="14"/></font></fonts>
-  <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1C3A5E"/><bgColor indexed="64"/></patternFill></fill></fills>
+  <fonts count="2"><font><name val="Times New Roman"/><sz val="14"/></font><font><name val="Times New Roman"/><b/><color rgb="FFFFFFFF"/><sz val="14"/></font></fonts>
+  <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF4472C4"/><bgColor indexed="64"/></patternFill></fill></fills>
   <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD9E1EA"/></left><right style="thin"><color rgb="FFD9E1EA"/></right><top style="thin"><color rgb="FFD9E1EA"/></top><bottom style="thin"><color rgb="FFD9E1EA"/></bottom><diagonal/></border></borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>
+  <cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf></cellXfs>
   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
   const workbook=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
