@@ -90,7 +90,6 @@ textarea{min-height:120px;resize:vertical}
 <nav class="nav" id="nav" aria-label="Điều hướng chính"></nav>
 
 <script>
-const ROUTES=['QL.1A','QL.20','QL.14','ĐT.741','ĐT.743','QL.51','ĐT.768','QL.13','ĐT.775','QL.28'];
 const TYPES=['Không','Ổ gà / hư mặt đường','Biển báo hỏng','Cây đổ / vật cản','Sạt lở taluy','Hư đèn / lan can','Tai nạn','Khác'];
 const COND=['Bình thường','Cần theo dõi','Hư hỏng','Nguy hiểm'];
 const CCLS={'Bình thường':'t-ok','Cần theo dõi':'t-warn','Hư hỏng':'t-bad','Nguy hiểm':'t-bad'};
@@ -197,7 +196,7 @@ function logHTML(){
   <div class="ch"><h2>Thông tin ca tuần đường</h2><span class="clock" id="clock">${fmtT(Date.now())}</span></div>
   <div class="g2">
     <div><label for="fWorker">Nhân viên tuần đường *</label><input id="fWorker" required placeholder="VD: Nguyễn Văn Hùng" value="${esc(S.worker)}" autocomplete="name"></div>
-    <div><label for="fRoute">Tuyến đường *</label><select id="fRoute" required>${opts(ROUTES,S.route,'-- Chọn tuyến --')}</select></div>
+    <div><label for="fRoute">Tuyến đường *</label><input id="fRoute" required placeholder="VD: QL.1A" value="${esc(S.route)}"></div>
     <div><label for="fShift">Ca trực</label><select id="fShift">${opts(SHIFTS,curShift())}</select></div>
     <div><label for="fKm">Lý trình (Km) *</label><input id="fKm" required placeholder="VD: Km105+850" inputmode="text"></div>
     <div><label for="fCond">Tình trạng tuyến *</label><select id="fCond">${opts(COND,'Bình thường')}</select></div>
@@ -291,7 +290,6 @@ function listHTML(){
       ${e.desc?`<div class="desc">${esc(e.desc)}</div>`:''}
       <div class="acts">${photoButton(e)}<button class="btn sm danger" type="button" onclick="delEntry('${esc(e.id)}')">Xóa</button></div>
     </div>`).join('');
-  const routeOpts='<option value="">Tất cả tuyến</option>'+ROUTES.map(r=>`<option value="${esc(r)}" ${filt.route===r?'selected':''}>${esc(r)}</option>`).join('');
   return `<div class="stats">
     <div class="stat"><span>Tổng nhật ký${active?' (đang lọc)':''}</span><b>${n}</b></div>
     <div class="stat"><span>Tuyến không bình thường</span><b>${bad}</b></div>
@@ -301,7 +299,7 @@ function listHTML(){
   <div class="card">
     <div class="ch"><h2>Danh sách nhật ký</h2></div>
     <div class="filters">
-      <select aria-label="Lọc theo tuyến" onchange="setFilt('route',this.value)">${routeOpts}</select>
+      <input type="text" aria-label="Lọc theo tuyến" placeholder="Tất cả tuyến" value="${esc(filt.route)}" onchange="setFilt('route',this.value)">
       <input type="date" aria-label="Lọc theo ngày" value="${esc(filt.day)}" onchange="setFilt('day',this.value)">
       <button class="btn ghost" type="button" onclick="setFilt('all')">Xóa lọc</button>
     </div>
@@ -363,7 +361,7 @@ function setHTML(){
     <div class="ch"><h2>Thông tin mặc định</h2></div>
     <div class="g2">
       <div><label for="sWorker">Nhân viên tuần đường</label><input id="sWorker" value="${esc(S.worker)}"></div>
-      <div><label for="sRoute">Tuyến đường</label><select id="sRoute">${opts(ROUTES,S.route,'-- Chọn tuyến --')}</select></div>
+      <div><label for="sRoute">Tuyến đường</label><input id="sRoute" placeholder="VD: QL.1A" value="${esc(S.route)}"></div>
     </div>
     <button class="btn save" type="button" onclick="saveSettingsForm()">Lưu cài đặt</button>
   </div>
