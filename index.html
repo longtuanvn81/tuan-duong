@@ -308,6 +308,11 @@ function listHTML(){
 }
 
 /* ---------- Xuất file (CSV cho Excel/Sheets, sao lưu JSON) ---------- */
+function downloadFile(file){
+  const url=URL.createObjectURL(file);
+  const a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
 async function shareOrDownload(blob,name,title){
   const file=new File([blob],name,{type:blob.type});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
@@ -320,13 +325,38 @@ async function shareOrDownload(blob,name,title){
   toast('Đã tải file xuống máy');
 }
 function csvCell(x){return `"${String(x??'').replace(/"/g,'""')}"`;}
+function reportCSV(list){
+  const head=['Thời gian','Nhân viên','Tuyến','Km','Ca','Tình trạng','Sự cố','GPS','Nội dung','Có ảnh'];
+  const lines=list.map(e=>[fmtT(e.time),e.worker,e.route,e.km,e.shift,e.cond,e.type,e.gps||'',e.desc,e.photo?'Có':'Không'].map(csvCell).join(','));
+  return new Blob(['\uFEFF'+[head.map(csvCell).join(','),...lines].join('\r\n')],{type:'text/csv;charset=utf-8'});
+}
 async function exportCSV(){
   const list=filtered();
   if(!list.length){toast('Chưa có nhật ký để xuất');return;}
-  const head=['Thời gian','Nhân viên','Tuyến','Km','Ca','Tình trạng','Sự cố','GPS','Nội dung','Có ảnh'];
-  const lines=list.map(e=>[fmtT(e.time),e.worker,e.route,e.km,e.shift,e.cond,e.type,e.gps||'',e.desc,e.photo?'Có':'Không'].map(csvCell).join(','));
-  const text='\uFEFF'+[head.map(csvCell).join(','),...lines].join('\r\n');   // BOM để Excel đọc đúng tiếng Việt
-  await shareOrDownload(new Blob([text],{type:'text/csv;charset=utf-8'}),`nhat-ky-tuan-duong-${stampName()}.csv`,'Nhật ký tuần đường');
+  await shareOrDownload(reportCSV(list),`nhat-ky-tuan-duong-${stampName()}.csv`,'Nhật ký tuần đường');
+}
+async function shareReportWithPhotos(){
+  const list=filtered();
+  if(!list.length){toast('Không có nhật ký trong bộ lọc để gửi');return;}
+  const photos=list.filter(e=>e.photo&&typeof e.photo.size==='number');
+  const files=[new File([reportCSV(list)],`nhat-ky-tuan-duong-${stampName()}.csv`,{type:'text/csv;charset=utf-8'})];
+  photos.forEach((entry,index)=>{
+    const route=String(entry.route||'tuyen').replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/\s+/g,'-').slice(0,40);
+    files.push(new File([entry.photo],`anh-hien-truong-${index+1}-${route}-${dayKey(entry.time)}.jpg`,{type:entry.photo.type||'image/jpeg'}));
+  });
+  const text=photos.length
+    ?`Báo cáo tuần đường gồm ${list.length} nhật ký và ${photos.length} ảnh hiện trường.`
+    :`Báo cáo tuần đường gồm ${list.length} nhật ký. Không có ảnh hiện trường trong các mục được chọn.`;
+  if(navigator.canShare&&navigator.share&&navigator.canShare({files})){
+    try{await navigator.share({files,title:'Báo cáo tuần đường',text});return;}
+    catch(e){if(e&&e.name==='AbortError'){toast('Đã hủy chia sẻ');return;}}
+  }
+  const instruction=photos.length
+    ?`Thiết bị không hỗ trợ chia sẻ các file này cùng lúc. Tải ${files.length} file xuống, sau đó tự đính kèm file CSV và ${photos.length} ảnh vào tin nhắn Zalo. Tiếp tục tải?`
+    :'Thiết bị không hỗ trợ chia sẻ file. Tải báo cáo CSV xuống, sau đó tự đính kèm vào tin nhắn Zalo. Tiếp tục tải?';
+  if(!confirm(instruction)){toast('Chưa gửi báo cáo; bạn có thể thử lại sau');return;}
+  files.forEach(downloadFile);
+  toast(`Đã tải ${files.length} file. Hãy tự đính kèm vào Zalo; ứng dụng chưa gửi tin nhắn.`);
 }
 function blobToDataURL(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b);});}
 async function exportBackup(){
@@ -367,7 +397,9 @@ function setHTML(){
   </div>
   <div class="card">
     <div class="ch"><h2>Sao lưu &amp; xuất dữ liệu</h2></div>
-    <p class="muted">Dữ liệu chỉ nằm trên điện thoại này. Hãy sao lưu thường xuyên và gửi file sao lưu hoặc CSV cho người phụ trách (qua Zalo, email hoặc Drive).</p>
+    <p class="muted">Dữ liệu chỉ nằm trên điện thoại này. Khi chia sẻ, chọn Zalo trong bảng chia sẻ của thiết bị; nếu không có, hãy tải file rồi tự đính kèm vào tin nhắn.</p>
+    <button class="btn block" type="button" onclick="shareReportWithPhotos()" ${filtered().length?'':'disabled'}>📤 Chia sẻ báo cáo qua Zalo</button>
+    <p class="note">Báo cáo gồm các nhật ký đang được lọc, file CSV và ảnh hiện trường tương ứng (nếu có). Chọn Zalo trong bảng chia sẻ; nếu chia sẻ nhiều file không được hỗ trợ, ứng dụng sẽ tải chúng xuống để bạn đính kèm thủ công.</p>
     <button class="btn block" type="button" onclick="exportCSV()" ${ENTRIES.length?'':'disabled'}>📄 Xuất CSV (mở bằng Excel)</button>
     <button class="btn block ghost" type="button" onclick="exportBackup()" ${ENTRIES.length?'':'disabled'}>💾 Xuất file sao lưu</button>
     <label class="btn block ghost" style="margin-top:10px">📥 Nhập file sao lưu<input type="file" accept="application/json,.json" hidden onchange="importBackup(this)"></label>
