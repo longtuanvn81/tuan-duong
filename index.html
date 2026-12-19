@@ -330,32 +330,113 @@ function reportCSV(list){
   const lines=list.map(e=>[fmtT(e.time),e.worker,e.route,e.km,e.shift,e.cond,e.type,e.gps||'',e.desc,e.photo?'Có':'Không'].map(csvCell).join(','));
   return new Blob(['\uFEFF'+[head.map(csvCell).join(','),...lines].join('\r\n')],{type:'text/csv;charset=utf-8'});
 }
-function xmlCell(value,style=''){
-  return `<Cell${style?` ss:StyleID="${style}"`:''}><Data ss:Type="String">${String(value??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</Data></Cell>`;
+function xmlEscape(value){
+  return String(value??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'�').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 }
-function reportSpreadsheet(list){
-  const headers=['Thời gian','Nhân viên','Tuyến','Km','Ca','Tình trạng','Sự cố','GPS','Nội dung','Có ảnh'];
-  const rows=list.map(e=>[fmtT(e.time),e.worker,e.route,e.km,e.shift,e.cond,e.type,e.gps||'',e.desc,e.photo?'Có':'Không']);
-  const columns=[105,100,80,90,65,100,115,120,220,55].map(width=>`<Column ss:Width="${width}"/>`).join('');
-  const xml=`<?xml version="1.0" encoding="UTF-8"?>
-<?mso-application progid="Excel.Sheet"?>
-<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
-  <Styles>
-    <Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Bottom"/><Font ss:FontName="Calibri" x:Family="Swiss" ss:Size="11"/><NumberFormat/></Style>
-    <Style ss:ID="Header"><Alignment ss:Vertical="Center" ss:WrapText="1"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/></Borders><Font ss:Bold="1" ss:FontName="Calibri" ss:Size="11"/><Interior ss:Color="#D9EAF7" ss:Pattern="Solid"/></Style>
-    <Style ss:ID="Text"><Alignment ss:Vertical="Top" ss:WrapText="1"/></Style>
-  </Styles>
-  <Names><NamedRange ss:Name="_xlnm.Print_Titles" ss:RefersTo="='NhatKy'!R1:R1"/></Names>
-  <Worksheet ss:Name="NhatKy">
-    <Table ss:ExpandedColumnCount="${headers.length}" ss:ExpandedRowCount="${rows.length+1}" x:FullColumns="1" x:FullRows="1">${columns}<Row ss:StyleID="Header">${headers.map(value=>xmlCell(value,'Header')).join('')}</Row>${rows.map(row=>`<Row>${row.map(value=>xmlCell(value,'Text')).join('')}</Row>`).join('')}</Table>
-    <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
-      <PageSetup><Layout x:Orientation="Landscape"/><PageMargins x:Bottom="0.5" x:Left="0.25" x:Right="0.25" x:Top="0.5"/></PageSetup>
-      <FitToPage/>
-      <Print><FitWidth>1</FitWidth><FitHeight>0</FitHeight><PaperSizeIndex>9</PaperSizeIndex></Print>
-    </WorksheetOptions>
-  </Worksheet>
-</Workbook>`;
-  return new Blob([xml],{type:'application/vnd.ms-excel'});
+function zipPackage(entries){
+  const encoder=new TextEncoder();
+  const crcTable=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c>>>0;});
+  const checksum=bytes=>{let c=0xFFFFFFFF;for(const byte of bytes)c=crcTable[(c^byte)&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};
+  const localParts=[],centralParts=[];
+  let localOffset=0,centralSize=0;
+  for(const entry of entries){
+    const name=encoder.encode(entry.name),data=entry.data instanceof Uint8Array?entry.data:encoder.encode(entry.data),crc=checksum(data);
+    const local=new Uint8Array(30+name.length+data.length),lv=new DataView(local.buffer);
+    lv.setUint32(0,0x04034B50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);
+    lv.setUint16(8,0,true);lv.setUint16(10,0,true);lv.setUint16(12,0x21,true);
+    lv.setUint32(14,crc,true);lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);
+    lv.setUint16(26,name.length,true);lv.setUint16(28,0,true);local.set(name,30);local.set(data,30+name.length);
+    localParts.push(local);
+    const central=new Uint8Array(46+name.length),cv=new DataView(central.buffer);
+    cv.setUint32(0,0x02014B50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);
+    cv.setUint16(8,0x0800,true);cv.setUint16(10,0,true);cv.setUint16(12,0,true);cv.setUint16(14,0x21,true);
+    cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);
+    cv.setUint16(28,name.length,true);cv.setUint16(30,0,true);cv.setUint16(32,0,true);
+    cv.setUint16(34,0,true);cv.setUint16(36,0,true);cv.setUint32(38,0,true);
+    cv.setUint32(42,localOffset,true);central.set(name,46);centralParts.push(central);
+    localOffset+=local.length;centralSize+=central.length;
+  }
+  const end=new Uint8Array(22),ev=new DataView(end.buffer);
+  ev.setUint32(0,0x06054B50,true);ev.setUint16(4,0,true);ev.setUint16(6,0,true);
+  ev.setUint16(8,entries.length,true);ev.setUint16(10,entries.length,true);
+  ev.setUint32(12,centralSize,true);ev.setUint32(16,localOffset,true);ev.setUint16(20,0,true);
+  return new Blob([...localParts,...centralParts,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+async function reportSpreadsheet(list){
+  const headers=['Thời gian','Nhân viên','Tuyến','Km','Ca','Tình trạng','Sự cố','GPS','Nội dung','Ảnh hiện trường'];
+  const images=[];
+  for(let i=0;i<list.length;i++){
+    const photo=list[i].photo;
+    if(photo&&typeof photo.size==='number'&&typeof photo.arrayBuffer==='function')images.push({row:i+2,data:new Uint8Array(await photo.arrayBuffer())});
+  }
+  const imageRows=new Set(images.map(image=>image.row));
+  const rows=list.map((e,i)=>[fmtT(e.time),e.worker,e.route,e.km,e.shift,e.cond,e.type,e.gps||'',e.desc,imageRows.has(i+2)?'':'Không có ảnh']);
+  const refs=headers.map((_,i)=>String.fromCharCode(65+i));
+  const cell=(ref,value,style)=>`<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
+  const headerRow=`<row r="1" ht="40" customHeight="1">${headers.map((value,i)=>cell(`${refs[i]}1`,value,1)).join('')}</row>`;
+  const widths=[20,22,14,15,14,18,25,20,48,22];
+  const columns=widths.map((width,i)=>`<col min="${i+1}" max="${i+1}" width="${width}" customWidth="1"/>`).join('');
+  const dataRows=rows.map((row,rowIndex)=>{
+    const height=Math.max(imageRows.has(rowIndex+2)?104:32,...row.map((value,i)=>Math.ceil(String(value??'').length/(widths[i]*0.85))*18+8));
+    return `<row r="${rowIndex+2}" ht="${height}" customHeight="1">${row.map((value,i)=>cell(`${refs[i]}${rowIndex+2}`,value,2)).join('')}</row>`;
+  }).join('');
+  const imageDrawings=images.map((image,index)=>`<xdr:oneCellAnchor><xdr:from><xdr:col>9</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>${image.row-1}</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="1371600" cy="838200"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${index+1}" name="Anh hien truong ${index+1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rIdImg${index+1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`).join('');
+  const drawing=images.length?`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${imageDrawings}</xdr:wsDr>`:'';
+  const sheetDrawingRel=images.length?`<drawing r:id="rIdDrawing"/>`:'';
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheetPr><pageSetUpPr fitToPage="1" autoPageBreaks="0"/></sheetPr>
+  <dimension ref="A1:J${rows.length+1}"/>
+  <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>
+  <sheetFormatPr defaultRowHeight="18"/>
+  <cols>${columns}</cols>
+  <sheetData>${headerRow}${dataRows}</sheetData>
+  <autoFilter ref="A1:J${rows.length+1}"/>
+  <printOptions gridLines="false"/>
+  <pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>
+  <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+  ${sheetDrawingRel}
+</worksheet>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="2"><font><name val="Calibri"/><sz val="14"/></font><font><name val="Calibri"/><b/><color rgb="FFFFFFFF"/><sz val="14"/></font></fonts>
+  <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1C3A5E"/><bgColor indexed="64"/></patternFill></fill></fills>
+  <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD9E1EA"/></left><right style="thin"><color rgb="FFD9E1EA"/></right><top style="thin"><color rgb="FFD9E1EA"/></top><bottom style="thin"><color rgb="FFD9E1EA"/></bottom><diagonal/></border></borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>
+  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+  const workbook=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="NhatKy" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'NhatKy'!$1:$1</definedName></definedNames><calcPr calcId="0"/></workbook>`;
+  const types=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>${images.length?'<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>':''}</Types>`;
+  const rootRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`;
+  const workbookRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  const sheetRels=images.length?`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdDrawing" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`:'';
+  const drawingRels=images.length?`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${images.map((_,i)=>`<Relationship Id="rIdImg${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${i+1}.jpg"/>`).join('')}</Relationships>`:'';
+  const core=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Nhật ký tuần đường</dc:title><dc:creator>Nhật ký tuần đường</dc:creator></cp:coreProperties>`;
+  const app=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Nhật ký tuần đường</Application></Properties>`;
+  const packageEntries=[
+    {name:'[Content_Types].xml',data:types},
+    {name:'_rels/.rels',data:rootRels},
+    {name:'docProps/core.xml',data:core},
+    {name:'docProps/app.xml',data:app},
+    {name:'xl/workbook.xml',data:workbook},
+    {name:'xl/_rels/workbook.xml.rels',data:workbookRels},
+    {name:'xl/styles.xml',data:styles},
+    {name:'xl/worksheets/sheet1.xml',data:sheet}
+  ];
+  if(images.length){
+    packageEntries.push({name:'xl/worksheets/_rels/sheet1.xml.rels',data:sheetRels});
+    packageEntries.push({name:'xl/drawings/drawing1.xml',data:drawing});
+    packageEntries.push({name:'xl/drawings/_rels/drawing1.xml.rels',data:drawingRels});
+    images.forEach((image,index)=>packageEntries.push({name:`xl/media/image${index+1}.jpg`,data:image.data}));
+  }
+  return zipPackage(packageEntries);
 }
 async function exportCSV(){
   const list=filtered();
@@ -365,8 +446,8 @@ async function exportCSV(){
 async function shareReportWithPhotos(){
   const list=filtered();
   if(!list.length){toast('Không có nhật ký trong bộ lọc để gửi');return;}
-  const photos=list.filter(e=>e.photo&&typeof e.photo.size==='number');
-  const files=[new File([reportSpreadsheet(list)],`nhat-ky-tuan-duong-${stampName()}.xls`,{type:'application/vnd.ms-excel'})];
+  const photos=list.filter(e=>e.photo&&typeof e.photo.size==='number'&&typeof e.photo.arrayBuffer==='function');
+  const files=[new File([await reportSpreadsheet(list)],`nhat-ky-tuan-duong-${stampName()}.xlsx`,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})];
   photos.forEach((entry,index)=>{
     const route=String(entry.route||'tuyen').replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/\s+/g,'-').slice(0,40);
     files.push(new File([entry.photo],`anh-hien-truong-${index+1}-${route}-${dayKey(entry.time)}.jpg`,{type:entry.photo.type||'image/jpeg'}));
@@ -426,7 +507,7 @@ function setHTML(){
     <div class="ch"><h2>Sao lưu &amp; xuất dữ liệu</h2></div>
     <p class="muted">Dữ liệu chỉ nằm trên điện thoại này. Khi chia sẻ, chọn Zalo trong bảng chia sẻ của thiết bị; nếu không có, hãy tải file rồi tự đính kèm vào tin nhắn.</p>
     <button class="btn block" type="button" onclick="shareReportWithPhotos()" ${filtered().length?'':'disabled'}>📤 Chia sẻ báo cáo qua Zalo</button>
-    <p class="note">Báo cáo gồm các nhật ký đang được lọc, bảng tính Excel có định dạng in và ảnh hiện trường tương ứng (nếu có). Chọn Zalo trong bảng chia sẻ; nếu chia sẻ nhiều file không được hỗ trợ, ứng dụng sẽ tải chúng xuống để bạn đính kèm thủ công.</p>
+    <p class="note">Báo cáo gồm các nhật ký đang được lọc; ảnh hiện trường được chèn vào cột cuối của bảng tính và cũng gửi kèm riêng (nếu có). Chọn Zalo trong bảng chia sẻ; nếu chia sẻ nhiều file không được hỗ trợ, ứng dụng sẽ tải chúng xuống để bạn đính kèm thủ công.</p>
     <button class="btn block" type="button" onclick="exportCSV()" ${ENTRIES.length?'':'disabled'}>📄 Xuất CSV (mở bằng Excel)</button>
     <button class="btn block ghost" type="button" onclick="exportBackup()" ${ENTRIES.length?'':'disabled'}>💾 Xuất file sao lưu</button>
     <label class="btn block ghost" style="margin-top:10px">📥 Nhập file sao lưu<input type="file" accept="application/json,.json" hidden onchange="importBackup(this)"></label>
