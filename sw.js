@@ -1,9 +1,11 @@
 // Đổi số phiên bản CACHE mỗi lần cập nhật index.html để máy nhận bản mới.
-const CACHE = 'tuanduong-v6';
+const CACHE = 'tuanduong-v7';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    .then(c => Promise.all(ASSETS.map(asset => c.add(new Request(asset, {cache:'reload'})))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
