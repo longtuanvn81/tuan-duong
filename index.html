@@ -330,6 +330,33 @@ function reportCSV(list){
   const lines=list.map(e=>[fmtT(e.time),e.worker,e.route,e.km,e.shift,e.cond,e.type,e.gps||'',e.desc,e.photo?'Có':'Không'].map(csvCell).join(','));
   return new Blob(['\uFEFF'+[head.map(csvCell).join(','),...lines].join('\r\n')],{type:'text/csv;charset=utf-8'});
 }
+function xmlCell(value,style=''){
+  return `<Cell${style?` ss:StyleID="${style}"`:''}><Data ss:Type="String">${String(value??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</Data></Cell>`;
+}
+function reportSpreadsheet(list){
+  const headers=['Thời gian','Nhân viên','Tuyến','Km','Ca','Tình trạng','Sự cố','GPS','Nội dung','Có ảnh'];
+  const rows=list.map(e=>[fmtT(e.time),e.worker,e.route,e.km,e.shift,e.cond,e.type,e.gps||'',e.desc,e.photo?'Có':'Không']);
+  const columns=[105,100,80,90,65,100,115,120,220,55].map(width=>`<Column ss:Width="${width}"/>`).join('');
+  const xml=`<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles>
+    <Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Bottom"/><Font ss:FontName="Calibri" x:Family="Swiss" ss:Size="11"/><NumberFormat/></Style>
+    <Style ss:ID="Header"><Alignment ss:Vertical="Center" ss:WrapText="1"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/></Borders><Font ss:Bold="1" ss:FontName="Calibri" ss:Size="11"/><Interior ss:Color="#D9EAF7" ss:Pattern="Solid"/></Style>
+    <Style ss:ID="Text"><Alignment ss:Vertical="Top" ss:WrapText="1"/></Style>
+  </Styles>
+  <Names><NamedRange ss:Name="_xlnm.Print_Titles" ss:RefersTo="='NhatKy'!R1:R1"/></Names>
+  <Worksheet ss:Name="NhatKy">
+    <Table ss:ExpandedColumnCount="${headers.length}" ss:ExpandedRowCount="${rows.length+1}" x:FullColumns="1" x:FullRows="1">${columns}<Row ss:StyleID="Header">${headers.map(value=>xmlCell(value,'Header')).join('')}</Row>${rows.map(row=>`<Row>${row.map(value=>xmlCell(value,'Text')).join('')}</Row>`).join('')}</Table>
+    <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+      <PageSetup><Layout x:Orientation="Landscape"/><PageMargins x:Bottom="0.5" x:Left="0.25" x:Right="0.25" x:Top="0.5"/></PageSetup>
+      <FitToPage/>
+      <Print><FitWidth>1</FitWidth><FitHeight>0</FitHeight><PaperSizeIndex>9</PaperSizeIndex></Print>
+    </WorksheetOptions>
+  </Worksheet>
+</Workbook>`;
+  return new Blob([xml],{type:'application/vnd.ms-excel'});
+}
 async function exportCSV(){
   const list=filtered();
   if(!list.length){toast('Chưa có nhật ký để xuất');return;}
@@ -339,7 +366,7 @@ async function shareReportWithPhotos(){
   const list=filtered();
   if(!list.length){toast('Không có nhật ký trong bộ lọc để gửi');return;}
   const photos=list.filter(e=>e.photo&&typeof e.photo.size==='number');
-  const files=[new File([reportCSV(list)],`nhat-ky-tuan-duong-${stampName()}.csv`,{type:'text/csv;charset=utf-8'})];
+  const files=[new File([reportSpreadsheet(list)],`nhat-ky-tuan-duong-${stampName()}.xls`,{type:'application/vnd.ms-excel'})];
   photos.forEach((entry,index)=>{
     const route=String(entry.route||'tuyen').replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/\s+/g,'-').slice(0,40);
     files.push(new File([entry.photo],`anh-hien-truong-${index+1}-${route}-${dayKey(entry.time)}.jpg`,{type:entry.photo.type||'image/jpeg'}));
@@ -352,8 +379,8 @@ async function shareReportWithPhotos(){
     catch(e){if(e&&e.name==='AbortError'){toast('Đã hủy chia sẻ');return;}}
   }
   const instruction=photos.length
-    ?`Thiết bị không hỗ trợ chia sẻ các file này cùng lúc. Tải ${files.length} file xuống, sau đó tự đính kèm file CSV và ${photos.length} ảnh vào tin nhắn Zalo. Tiếp tục tải?`
-    :'Thiết bị không hỗ trợ chia sẻ file. Tải báo cáo CSV xuống, sau đó tự đính kèm vào tin nhắn Zalo. Tiếp tục tải?';
+    ?`Thiết bị không hỗ trợ chia sẻ các file này cùng lúc. Tải ${files.length} file xuống, sau đó tự đính kèm bảng tính Excel và ${photos.length} ảnh vào tin nhắn Zalo. Tiếp tục tải?`
+    :'Thiết bị không hỗ trợ chia sẻ file. Tải bảng tính Excel xuống, sau đó tự đính kèm vào tin nhắn Zalo. Tiếp tục tải?';
   if(!confirm(instruction)){toast('Chưa gửi báo cáo; bạn có thể thử lại sau');return;}
   files.forEach(downloadFile);
   toast(`Đã tải ${files.length} file. Hãy tự đính kèm vào Zalo; ứng dụng chưa gửi tin nhắn.`);
@@ -399,7 +426,7 @@ function setHTML(){
     <div class="ch"><h2>Sao lưu &amp; xuất dữ liệu</h2></div>
     <p class="muted">Dữ liệu chỉ nằm trên điện thoại này. Khi chia sẻ, chọn Zalo trong bảng chia sẻ của thiết bị; nếu không có, hãy tải file rồi tự đính kèm vào tin nhắn.</p>
     <button class="btn block" type="button" onclick="shareReportWithPhotos()" ${filtered().length?'':'disabled'}>📤 Chia sẻ báo cáo qua Zalo</button>
-    <p class="note">Báo cáo gồm các nhật ký đang được lọc, file CSV và ảnh hiện trường tương ứng (nếu có). Chọn Zalo trong bảng chia sẻ; nếu chia sẻ nhiều file không được hỗ trợ, ứng dụng sẽ tải chúng xuống để bạn đính kèm thủ công.</p>
+    <p class="note">Báo cáo gồm các nhật ký đang được lọc, bảng tính Excel có định dạng in và ảnh hiện trường tương ứng (nếu có). Chọn Zalo trong bảng chia sẻ; nếu chia sẻ nhiều file không được hỗ trợ, ứng dụng sẽ tải chúng xuống để bạn đính kèm thủ công.</p>
     <button class="btn block" type="button" onclick="exportCSV()" ${ENTRIES.length?'':'disabled'}>📄 Xuất CSV (mở bằng Excel)</button>
     <button class="btn block ghost" type="button" onclick="exportBackup()" ${ENTRIES.length?'':'disabled'}>💾 Xuất file sao lưu</button>
     <label class="btn block ghost" style="margin-top:10px">📥 Nhập file sao lưu<input type="file" accept="application/json,.json" hidden onchange="importBackup(this)"></label>
