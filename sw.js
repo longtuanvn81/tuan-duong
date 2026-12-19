@@ -1,5 +1,5 @@
 // Đổi số phiên bản CACHE mỗi lần cập nhật index.html để máy nhận bản mới.
-const CACHE = 'tuanduong-v9';
+const CACHE = 'tuanduong-v10';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', e => {
