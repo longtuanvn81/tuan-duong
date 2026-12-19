@@ -447,11 +447,18 @@ async function exportCSV(){
   if(!list.length){toast('Chưa có nhật ký để xuất');return;}
   await shareOrDownload(reportCSV(list),`nhat-ky-tuan-duong-${stampName()}.csv`,'Nhật ký tuần đường');
 }
+async function downloadExcelReport(){
+  const list=filtered();
+  if(!list.length){toast('Không có nhật ký trong bộ lọc để xuất');return;}
+  const file=new File([await reportSpreadsheet(list)],`BAO-CAO-TUAN-DUONG-EXCEL-${stampName()}.xlsx`,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  downloadFile(file);
+  toast(`Đã tải báo cáo Excel (.xlsx): ${file.name}`);
+}
 async function shareReportWithPhotos(){
   const list=filtered();
   if(!list.length){toast('Không có nhật ký trong bộ lọc để gửi');return;}
   const photos=list.filter(e=>e.photo&&typeof e.photo.size==='number'&&typeof e.photo.arrayBuffer==='function');
-  const files=[new File([await reportSpreadsheet(list)],`nhat-ky-tuan-duong-${stampName()}.xlsx`,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})];
+  const files=[new File([await reportSpreadsheet(list)],`BAO-CAO-TUAN-DUONG-EXCEL-${stampName()}.xlsx`,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})];
   photos.forEach((entry,index)=>{
     const route=String(entry.route||'tuyen').replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/\s+/g,'-').slice(0,40);
     files.push(new File([entry.photo],`anh-hien-truong-${index+1}-${route}-${dayKey(entry.time)}.jpg`,{type:entry.photo.type||'image/jpeg'}));
@@ -510,9 +517,10 @@ function setHTML(){
   <div class="card">
     <div class="ch"><h2>Sao lưu &amp; xuất dữ liệu</h2></div>
     <p class="muted">Dữ liệu chỉ nằm trên điện thoại này. Khi chia sẻ, chọn Zalo trong bảng chia sẻ của thiết bị; nếu không có, hãy tải file rồi tự đính kèm vào tin nhắn.</p>
-    <button class="btn block" type="button" onclick="shareReportWithPhotos()" ${filtered().length?'':'disabled'}>📤 Chia sẻ báo cáo qua Zalo</button>
+    <button class="btn block" type="button" onclick="downloadExcelReport()" ${filtered().length?'':'disabled'}>📊 Tải báo cáo Excel (.xlsx)</button>
+    <button class="btn block ghost" type="button" onclick="shareReportWithPhotos()" ${filtered().length?'':'disabled'}>📤 Chia sẻ Excel + ảnh qua Zalo</button>
     <p class="note">Báo cáo gồm các nhật ký đang được lọc; ảnh hiện trường được chèn vào cột cuối của bảng tính và cũng gửi kèm riêng (nếu có). Chọn Zalo trong bảng chia sẻ; nếu chia sẻ nhiều file không được hỗ trợ, ứng dụng sẽ tải chúng xuống để bạn đính kèm thủ công.</p>
-    <button class="btn block" type="button" onclick="exportCSV()" ${ENTRIES.length?'':'disabled'}>📄 Xuất CSV (mở bằng Excel)</button>
+    <button class="btn block ghost" type="button" onclick="exportCSV()" ${ENTRIES.length?'':'disabled'}>📄 Xuất CSV riêng (.csv, không phải báo cáo Excel)</button>
     <button class="btn block ghost" type="button" onclick="exportBackup()" ${ENTRIES.length?'':'disabled'}>💾 Xuất file sao lưu</button>
     <label class="btn block ghost" style="margin-top:10px">📥 Nhập file sao lưu<input type="file" accept="application/json,.json" hidden onchange="importBackup(this)"></label>
   </div>
