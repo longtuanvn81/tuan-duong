@@ -454,6 +454,37 @@ async function downloadExcelReport(){
   downloadFile(file);
   toast(`Đã tải báo cáo Excel (.xlsx): ${file.name}`);
 }
+async function saveExcelReportToCloud(){
+  const list=filtered();
+  if(!list.length){toast('Không có nhật ký trong bộ lọc để lưu');return;}
+  const file=new File([await reportSpreadsheet(list)],`BAO-CAO-TUAN-DUONG-EXCEL-${stampName()}.xlsx`,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const files=[file];
+  if(navigator.canShare&&navigator.share&&navigator.canShare({files})){
+    try{
+      await navigator.share({files,title:'Lưu báo cáo tuần đường lên đám mây',text:'Chọn OneDrive, Google Drive hoặc ứng dụng lưu trữ đám mây để lưu workbook Excel.'});
+      toast('Đã mở bảng chia sẻ. Hãy chọn ứng dụng cloud và xác nhận lưu file.');
+      return;
+    }catch(e){if(e&&e.name==='AbortError'){toast('Đã hủy lưu workbook');return;}throw e;}
+  }
+  if(!confirm('Trình duyệt này không hỗ trợ chia sẻ file trực tiếp. Tải workbook xuống để bạn tự tải lên OneDrive hoặc Google Drive?')){toast('Chưa tải workbook');return;}
+  downloadFile(file);
+  toast(`Đã tải ${file.name}. Hãy tải file này lên dịch vụ cloud của bạn.`);
+}
+async function saveExistingExcelToCloud(input){
+  const file=input.files&&input.files[0];
+  input.value='';
+  if(!file)return;
+  if(!/\.xlsx$/i.test(file.name)){toast('Hãy chọn file Excel .xlsx');return;}
+  const files=[file];
+  if(navigator.canShare&&navigator.share&&navigator.canShare({files})){
+    try{
+      await navigator.share({files,title:'Lưu workbook Excel lên đám mây',text:'Chọn OneDrive, Google Drive hoặc ứng dụng lưu trữ đám mây để lưu file Excel đã chọn.'});
+      toast('Đã mở bảng chia sẻ. Hãy chọn ứng dụng cloud và xác nhận lưu file.');
+      return;
+    }catch(e){if(e&&e.name==='AbortError'){toast('Đã hủy lưu workbook');return;}throw e;}
+  }
+  toast('Không thể chia sẻ file từ trình duyệt này. Mở OneDrive hoặc Google Drive và tải file Excel đã chọn lên thủ công.');
+}
 async function shareReportWithPhotos(){
   const list=filtered();
   if(!list.length){toast('Không có nhật ký trong bộ lọc để gửi');return;}
@@ -516,10 +547,12 @@ function setHTML(){
   </div>
   <div class="card">
     <div class="ch"><h2>Sao lưu &amp; xuất dữ liệu</h2></div>
-    <p class="muted">Dữ liệu chỉ nằm trên điện thoại này. Khi chia sẻ, chọn Zalo trong bảng chia sẻ của thiết bị; nếu không có, hãy tải file rồi tự đính kèm vào tin nhắn.</p>
+    <p class="muted">Dữ liệu nhật ký chỉ nằm trên thiết bị này cho đến khi bạn tải bản Excel lên cloud. Khi chia sẻ, chọn Zalo trong bảng chia sẻ của thiết bị; nếu không có, hãy tải file rồi tự đính kèm.</p>
     <button class="btn block" type="button" onclick="downloadExcelReport()" ${filtered().length?'':'disabled'}>📊 Tải báo cáo Excel (.xlsx)</button>
+    <button class="btn block ghost" type="button" onclick="saveExcelReportToCloud()" ${filtered().length?'':'disabled'}>☁️ Lưu bản sao Excel lên đám mây</button>
+    <label class="btn block ghost">📁 Chọn file Excel đã lưu để đưa lên cloud<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onchange="saveExistingExcelToCloud(this)"></label>
     <button class="btn block ghost" type="button" onclick="shareReportWithPhotos()" ${filtered().length?'':'disabled'}>📤 Chia sẻ Excel + ảnh qua Zalo</button>
-    <p class="note">Báo cáo gồm các nhật ký đang được lọc; ảnh hiện trường được chèn vào cột cuối của bảng tính và cũng gửi kèm riêng (nếu có). Chọn Zalo trong bảng chia sẻ; nếu chia sẻ nhiều file không được hỗ trợ, ứng dụng sẽ tải chúng xuống để bạn đính kèm thủ công.</p>
+    <p class="note">Báo cáo mới gồm các nhật ký đang được lọc; ảnh hiện trường được chèn vào cột cuối của bảng tính. Nút cloud mở bảng chia sẻ để bạn chọn dịch vụ và xác nhận lưu; nút chọn file dùng cho workbook đã lưu trước đó. Ứng dụng không tự đồng bộ.</p>
     <button class="btn block ghost" type="button" onclick="exportCSV()" ${ENTRIES.length?'':'disabled'}>📄 Xuất CSV riêng (.csv, không phải báo cáo Excel)</button>
     <button class="btn block ghost" type="button" onclick="exportBackup()" ${ENTRIES.length?'':'disabled'}>💾 Xuất file sao lưu</button>
     <label class="btn block ghost" style="margin-top:10px">📥 Nhập file sao lưu<input type="file" accept="application/json,.json" hidden onchange="importBackup(this)"></label>
