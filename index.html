@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c3a5e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tuần đường">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Nhật ký tuần đường</title>
+<style>
+:root{--navy:#1c3a5e;--navy2:#2c5282;--bg:#f0f4f8;--card:#fff;--text:#1a2433;--muted:#667085;--line:#d9e1ea;--field:#fff;--ok:#2f855a;--warn:#c05621;--bad:#c53030;--r:14px;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1520;--card:#162131;--text:#e6edf5;--muted:#9aa8b8;--line:#2a3a50;--field:#101a28;--navy:#24466f;--navy2:#2f5a8c;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:18px;min-height:100vh;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+header{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:4}
+header .k{font-size:12px;letter-spacing:.1em;opacity:.8}
+header h1{font-size:22px;margin:2px 0 0}
+.pill{font-size:14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 10px;white-space:nowrap}
+main{max-width:1040px;margin:0 auto;padding:14px 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:14px}
+h2{font-size:20px;margin:0}
+.clock{font-family:ui-monospace,Menlo,monospace;background:var(--bg);padding:5px 9px;border-radius:8px;font-size:15px;color:var(--muted)}
+.g2{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:640px){.g2{grid-template-columns:1fr 1fr}}
+label{display:block;font-size:15px;font-weight:600;margin:0 0 6px}
+input,select,textarea{font:inherit;width:100%;min-height:52px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--text);-webkit-appearance:none;appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:36px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--navy2);border-color:transparent}
+button:focus-visible,.btn:focus-visible,label.btn:focus-within{outline:3px solid #f6ad55;outline-offset:2px}
+textarea{min-height:120px;resize:vertical}
+.box{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);background:var(--bg);border-radius:var(--r);padding:12px 14px;margin-top:14px;flex-wrap:wrap}
+.box .sub{font-size:14px;color:var(--muted);margin-top:2px}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:16px;margin-top:4px;word-break:break-all}
+.btn{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:52px;padding:0 18px;background:var(--navy);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.btn.ghost{background:var(--card);color:var(--navy);border:1px solid var(--line)}
+.btn.danger{background:var(--card);color:var(--bad);border:1px solid var(--bad)}
+.btn.block{width:100%;margin-top:10px}
+.btn.save{width:100%;min-height:64px;margin-top:16px;font-size:18px}
+.btn.sm{min-height:42px;font-size:15px;padding:0 12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.linkbtn{background:none;border:0;font-size:20px;cursor:pointer;padding:4px}
+.prev{margin-top:10px}
+.prev img{width:100%;max-height:260px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+.nav button{flex:1;max-width:320px;background:none;border:0;color:var(--muted);font:inherit;padding:10px 4px;cursor:pointer;font-size:14px;font-weight:600}
+.nav button .i{display:block;font-size:22px}
+.nav button.on{color:var(--navy);box-shadow:inset 0 3px 0 var(--navy)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+@media(min-width:700px){.stats{grid-template-columns:repeat(4,1fr)}}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.stat b{font-size:28px;display:block}
+.stat span{font-size:13px;color:var(--muted)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filters select,.filters input{width:auto;flex:1 1 150px;min-height:46px}
+.filters .btn{min-height:46px}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}
+.item .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.item .meta{font-size:14px;color:var(--muted);margin-top:4px;line-height:1.5}
+.item .desc{font-size:15px;margin-top:6px;white-space:pre-wrap;word-break:break-word}
+.item .acts{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.tag{display:inline-block;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:700;color:#fff}
+.t-ok{background:var(--ok)}.t-warn{background:var(--warn)}.t-bad{background:var(--bad)}.t-off{background:#718096}
+.muted{color:var(--muted);font-size:14px}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#1a2433;color:#fff;padding:12px 16px;border-radius:12px;z-index:40;max-width:92%;font-weight:600;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;z-index:30}
+.overlay img{max-width:100%;max-height:78vh;border-radius:10px}
+.empty{text-align:center;color:var(--muted);padding:26px 10px}
+.loading{display:flex;align-items:center;justify-content:center;gap:12px;min-height:180px;color:var(--muted)}
+.spinner{width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--navy2);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.note{font-size:14px;color:var(--muted);margin-top:10px;line-height:1.5}
+.warnbox{border:1px solid var(--warn);background:var(--card);border-radius:12px;padding:12px;font-size:15px;line-height:1.5;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header>
+  <div><div class="k">QUẢN LÝ &amp; BẢO TRÌ ĐƯỜNG BỘ</div><h1>NHẬT KÝ TUẦN ĐƯỜNG</h1></div>
+  <span class="pill" id="status" role="status" aria-live="polite">● Đang tải dữ liệu...</span>
+</header>
+<main id="app"></main>
+<nav class="nav" id="nav" aria-label="Điều hướng chính"></nav>
+
+<script>
+const ROUTES=['QL.1A','QL.20','QL.14','ĐT.741','ĐT.743','QL.51','ĐT.768','QL.13','ĐT.775','QL.28'];
+const TYPES=['Không','Ổ gà / hư mặt đường','Biển báo hỏng','Cây đổ / vật cản','Sạt lở taluy','Hư đèn / lan can','Tai nạn','Khác'];
+const COND=['Bình thường','Cần theo dõi','Hư hỏng','Nguy hiểm'];
+const CCLS={'Bình thường':'t-ok','Cần theo dõi':'t-warn','Hư hỏng':'t-bad','Nguy hiểm':'t-bad'};
+const SHIFTS=['Ca Sáng','Ca Chiều','Ca Đêm'];
+const SKEY='tuanduong_settings', DBNAME='tuanduong', STORE='entries', APP_VERSION=4;
+
+/* ---------- Trạng thái ---------- */
+let S=loadSettings();            // thông tin mặc định, lưu trong máy
+let ENTRIES=[];                  // toàn bộ nhật ký trên máy
+let tab='log', gps=null, photoRaw=null, photoPreview=null, filt={route:'',day:''};
+
+function loadSettings(){try{return {worker:'',route:'',...JSON.parse(localStorage.getItem(SKEY)||'{}')};}catch(e){return {worker:'',route:''};}}
+function saveSettings(){try{localStorage.setItem(SKEY,JSON.stringify(S));}catch(e){}}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
+function fmtT(t){return new Date(t).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function dayKey(t){const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function stampName(){return new Date().toISOString().slice(0,16).replace(/[-:T]/g,'');}
+function opts(list,sel,ph){return (ph?`<option value="" ${!sel?'selected':''} disabled>${ph}</option>`:'')+list.map(x=>`<option ${x===sel?'selected':''}>${esc(x)}</option>`).join('');}
+function curShift(){const h=new Date().getHours();return h>=6&&h<14?'Ca Sáng':h>=14&&h<22?'Ca Chiều':'Ca Đêm';}
+function filtered(){return ENTRIES.filter(e=>(!filt.route||e.route===filt.route)&&(!filt.day||dayKey(e.time)===filt.day));}
+function setStatus(){const el=document.getElementById('status');if(el)el.textContent=dbError?'● Không đọc được dữ liệu':`● Trên máy này: ${ENTRIES.length} mục`;}
+
+/* ---------- Kho dữ liệu trên máy (IndexedDB) ---------- */
+let dbPromise=null, dbError=null;
+function openDB(){
+  if(dbPromise) return dbPromise;
+  dbPromise=new Promise((res,rej)=>{
+    const r=indexedDB.open(DBNAME,1);
+    r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:'id'});
+    r.onsuccess=()=>res(r.result);
+    r.onerror=()=>rej(r.error);
+  });
+  return dbPromise;
+}
+async function run(mode,fn){
+  const db=await openDB();
+  return new Promise((res,rej)=>{
+    const t=db.transaction(STORE,mode);
+    const req=fn(t.objectStore(STORE));
+    t.oncomplete=()=>res(req?req.result:undefined);
+    t.onerror=()=>rej(t.error);
+    t.onabort=()=>rej(t.error||new Error('aborted'));
+  });
+}
+const dbAll=()=>run('readonly',s=>s.getAll());
+const dbPut=e=>run('readwrite',s=>s.put(e));
+const dbDel=id=>run('readwrite',s=>s.delete(id));
+async function dbReplaceAllKeep(list){
+  const db=await openDB();
+  return new Promise((res,rej)=>{
+    const t=db.transaction(STORE,'readwrite');
+    const s=t.objectStore(STORE);
+    list.forEach(x=>s.put(x));
+    t.oncomplete=()=>res();t.onerror=()=>rej(t.error);
+  });
+}
+
+async function loadAll(){
+  try{
+    ENTRIES=(await dbAll()).sort((a,b)=>b.time-a.time);
+    dbError=null;
+    if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{});}
+    return true;
+  }catch(e){dbPromise=null;dbError=e;return false;}
+}
+
+/* ---------- Ảnh ---------- */
+function loadImg(src){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=()=>rej(new Error('img'));img.src=src;});}
+function canvasBlob(c,q){return new Promise(res=>c.toBlob(res,'image/jpeg',q));}
+async function onPhoto(inp){
+  const f=inp.files[0]; if(!f) return;
+  try{
+    const url=URL.createObjectURL(f);
+    const img=await loadImg(url);
+    const k=Math.min(1,1280/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');
+    c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    URL.revokeObjectURL(url);
+    photoRaw=await canvasBlob(c,0.8);
+    if(photoPreview) URL.revokeObjectURL(photoPreview);
+    photoPreview=URL.createObjectURL(photoRaw);
+    document.getElementById('photoPrev').innerHTML=`<img src="${photoPreview}" alt="Ảnh đã chọn">`;
+  }catch(e){toast('Không đọc được ảnh này, hãy chụp lại');}
+}
+// Đóng dấu thời gian, tuyến, lý trình, GPS, người ghi lên ảnh
+async function stampPhoto(blob,info){
+  const img=await loadImg(URL.createObjectURL(blob));
+  const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+  const g=c.getContext('2d');g.drawImage(img,0,0);
+  const h=Math.round(c.height*0.16), fs=Math.max(14,Math.round(c.width/30));
+  g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,c.height-h,c.width,h);
+  g.fillStyle='#fff';g.font=`600 ${fs}px system-ui,sans-serif`;
+  g.fillText(`${info.time} · ${info.route} · Km ${info.km}`,fs*0.8,c.height-h+fs*1.4);
+  g.font=`${Math.round(fs*0.85)}px system-ui,sans-serif`;
+  g.fillText(`GPS: ${info.gps||'chưa có'} · ${info.worker}`,fs*0.8,c.height-h+fs*2.8);
+  return canvasBlob(c,0.8);
+}
+
+/* ---------- Ghi nhật ký ---------- */
+function logHTML(){
+  return `<div class="card">
+  <div class="ch"><h2>Thông tin ca tuần đường</h2><span class="clock" id="clock">${fmtT(Date.now())}</span></div>
+  <div class="g2">
+    <div><label for="fWorker">Nhân viên tuần đường *</label><input id="fWorker" required placeholder="VD: Nguyễn Văn Hùng" value="${esc(S.worker)}" autocomplete="name"></div>
+    <div><label for="fRoute">Tuyến đường *</label><select id="fRoute" required>${opts(ROUTES,S.route,'-- Chọn tuyến --')}</select></div>
+    <div><label for="fShift">Ca trực</label><select id="fShift">${opts(SHIFTS,curShift())}</select></div>
+    <div><label for="fKm">Lý trình (Km) *</label><input id="fKm" required placeholder="VD: Km105+850" inputmode="text"></div>
+    <div><label for="fCond">Tình trạng tuyến *</label><select id="fCond">${opts(COND,'Bình thường')}</select></div>
+    <div><label for="fType">Loại sự cố / Hư hỏng</label><select id="fType">${opts(TYPES,'Không')}</select></div>
+  </div>
+  <div class="box">
+    <div><b>Tọa độ GPS hiện trường</b><div class="mono" id="gpsTxt" aria-live="polite">${gps?esc(gps):'Chưa lấy tọa độ'}</div></div>
+    <button class="btn" id="gpsBtn" type="button" onclick="getGps()">📍 Lấy GPS</button>
+  </div>
+  <div class="box">
+    <div><b>Ảnh hiện trường</b><div class="sub">Tự đóng dấu thời gian, lý trình và GPS</div></div>
+    <label class="btn ghost" style="margin:0">📷 Chụp / Chọn ảnh<input type="file" accept="image/*" capture="environment" hidden onchange="onPhoto(this)"></label>
+  </div>
+  <div class="prev" id="photoPrev">${photoPreview?`<img src="${photoPreview}" alt="Ảnh đã chọn">`:''}</div>
+  <label for="fDesc" style="margin-top:16px">Nội dung ghi nhận &amp; Đề xuất xử lý</label>
+  <textarea id="fDesc" placeholder="Mô tả tình trạng mặt đường, biển báo, cống rãnh hoặc biện pháp cảnh báo tạm thời..."></textarea>
+  <button class="btn save" id="saveBtn" type="button" onclick="saveEntry()">💾 Lưu nhật ký</button>
+  <div class="note">Nhật ký được lưu ngay trên điện thoại này. Hãy xuất file sao lưu hoặc file CSV định kỳ, nhất là cuối ca.</div>
+  </div>`;
+}
+function getGps(){
+  if(!navigator.geolocation){toast('Thiết bị không hỗ trợ GPS');return;}
+  const btn=document.getElementById('gpsBtn'), gpsTxt=document.getElementById('gpsTxt');
+  if(btn){btn.disabled=true;btn.textContent='Đang lấy GPS...';}
+  if(gpsTxt)gpsTxt.textContent='Đang lấy tọa độ...';
+  navigator.geolocation.getCurrentPosition(p=>{
+    gps=`${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`;
+    const target=document.getElementById('gpsTxt');if(target)target.textContent=gps;
+    const button=document.getElementById('gpsBtn');if(button){button.disabled=false;button.textContent='📍 Lấy GPS';}
+  },err=>{
+    gps=null;
+    const m={1:'Chưa cho phép truy cập vị trí. Hãy bật quyền vị trí cho trình duyệt rồi thử lại.',2:'Không xác định được vị trí. Thử ra chỗ thoáng hơn rồi bấm lại.',3:'Hết thời gian chờ GPS. Bấm lại để thử lần nữa.'}[err.code]||'Không lấy được GPS.';
+    const target=document.getElementById('gpsTxt');if(target)target.textContent=m;
+    const button=document.getElementById('gpsBtn');if(button){button.disabled=false;button.textContent='📍 Lấy GPS';}
+    toast(m);
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+}
+async function saveEntry(){
+  const v=id=>document.getElementById(id).value.trim();
+  const e={worker:v('fWorker'),route:v('fRoute'),shift:v('fShift'),km:v('fKm'),cond:v('fCond'),type:v('fType'),desc:v('fDesc')};
+  const kmField=document.getElementById('fKm');
+  kmField.setCustomValidity(/\d/.test(e.km)?'':'Lý trình cần có số km, ví dụ Km105+850');
+  const firstInvalid=['fWorker','fRoute','fKm'].map(id=>document.getElementById(id)).find(field=>!field.checkValidity());
+  if(firstInvalid){firstInvalid.reportValidity();return;}
+  const btn=document.getElementById('saveBtn'); btn.disabled=true; btn.textContent='Đang lưu...';
+  const reset=()=>{btn.disabled=false;btn.textContent='💾 Lưu nhật ký';};
+  const time=Date.now();
+  let photo=null;
+  try{
+    if(photoRaw) photo=await stampPhoto(photoRaw,{time:fmtT(time),route:e.route,km:e.km,gps,worker:e.worker});
+  }catch(err){toast('Không xử lý được ảnh, hãy chụp lại');reset();return;}
+  const entry={id:'e'+time+Math.random().toString(36).slice(2,7),time,...e,gps,photo};
+  try{await dbPut(entry);}
+  catch(err){toast('Không lưu được trên máy (bộ nhớ đầy?). Hãy xuất sao lưu rồi xóa bớt.');reset();return;}
+  S={...S,worker:e.worker,route:e.route};saveSettings();
+  ENTRIES.unshift(entry);
+  gps=null;photoRaw=null;
+  if(photoPreview){URL.revokeObjectURL(photoPreview);photoPreview=null;}
+  toast('Đã lưu nhật ký trên máy');
+  render();
+}
+
+/* ---------- Danh sách & báo cáo ---------- */
+function photoButton(e){return e.photo?`<button class="linkbtn" type="button" title="Xem ảnh" onclick="viewPhoto('${esc(e.id)}')">📷</button>`:'';}
+function viewPhoto(id){
+  const e=ENTRIES.find(x=>x.id===id); if(!e||!e.photo){toast('Không có ảnh');return;}
+  const url=URL.createObjectURL(e.photo);
+  const o=document.createElement('div');o.className='overlay';
+  const close=()=>{URL.revokeObjectURL(url);o.remove();};
+  o.innerHTML=`<img src="${url}" alt="Ảnh hiện trường"><button class="btn ghost" type="button">Đóng</button>`;
+  o.addEventListener('click',ev=>{if(ev.target===o||ev.target.tagName==='BUTTON')close();});
+  document.body.appendChild(o);
+}
+async function delEntry(id){
+  const e=ENTRIES.find(x=>x.id===id); if(!e) return;
+  if(!confirm('Xóa nhật ký này khỏi điện thoại? Thao tác không hoàn tác.')) return;
+  try{await dbDel(id);}catch(err){toast('Không xóa được, thử lại');return;}
+  ENTRIES=ENTRIES.filter(x=>x.id!==id);
+  render();toast('Đã xóa nhật ký');
+}
+function setFilt(k,v){if(k==='all')filt={route:'',day:''};else filt[k]=v;render();}
+function listHTML(){
+  const list=filtered();
+  const n=list.length, bad=list.filter(e=>e.cond!=='Bình thường').length, inc=list.filter(e=>e.type!=='Không').length;
+  const active=!!(filt.route||filt.day);
+  const items=list.map(e=>`<div class="item">
+      <div class="top"><div><b>${esc(e.route)} · Km ${esc(e.km)}</b><div class="meta">${fmtT(e.time)} · ${esc(e.worker)}${e.shift?' · '+esc(e.shift):''}</div></div>
+        <span class="tag ${CCLS[e.cond]||'t-off'}">${esc(e.cond)}</span></div>
+      ${e.type&&e.type!=='Không'?`<div class="meta">Sự cố: ${esc(e.type)}</div>`:''}
+      ${e.gps?`<div class="meta">GPS: ${esc(e.gps)}</div>`:''}
+      ${e.desc?`<div class="desc">${esc(e.desc)}</div>`:''}
+      <div class="acts">${photoButton(e)}<button class="btn sm danger" type="button" onclick="delEntry('${esc(e.id)}')">Xóa</button></div>
+    </div>`).join('');
+  const routeOpts='<option value="">Tất cả tuyến</option>'+ROUTES.map(r=>`<option value="${esc(r)}" ${filt.route===r?'selected':''}>${esc(r)}</option>`).join('');
+  return `<div class="stats">
+    <div class="stat"><span>Tổng nhật ký${active?' (đang lọc)':''}</span><b>${n}</b></div>
+    <div class="stat"><span>Tuyến không bình thường</span><b>${bad}</b></div>
+    <div class="stat"><span>Có sự cố / hư hỏng</span><b>${inc}</b></div>
+    <div class="stat"><span>Mục trên máy</span><b>${ENTRIES.length}</b></div>
+  </div>
+  <div class="card">
+    <div class="ch"><h2>Danh sách nhật ký</h2></div>
+    <div class="filters">
+      <select aria-label="Lọc theo tuyến" onchange="setFilt('route',this.value)">${routeOpts}</select>
+      <input type="date" aria-label="Lọc theo ngày" value="${esc(filt.day)}" onchange="setFilt('day',this.value)">
+      <button class="btn ghost" type="button" onclick="setFilt('all')">Xóa lọc</button>
+    </div>
+    ${n?`<div class="list">${items}</div>`:`<div class="empty">${ENTRIES.length?`Không có nhật ký khớp bộ lọc.<div><button class="btn ghost sm" type="button" onclick="setFilt('all')">Xóa bộ lọc</button></div>`:`Chưa có nhật ký nào trên máy này.<div><button class="btn sm" type="button" onclick="go('log')">✍️ Ghi nhật ký đầu tiên</button></div>`}</div>`}
+  </div>`;
+}
+
+/* ---------- Xuất file (CSV cho Excel/Sheets, sao lưu JSON) ---------- */
+async function shareOrDownload(blob,name,title){
+  const file=new File([blob],name,{type:blob.type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title});return;}
+    catch(e){if(e&&e.name==='AbortError')return;}
+  }
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+  toast('Đã tải file xuống máy');
+}
+function csvCell(x){return `"${String(x??'').replace(/"/g,'""')}"`;}
+async function exportCSV(){
+  const list=filtered();
+  if(!list.length){toast('Chưa có nhật ký để xuất');return;}
+  const head=['Thời gian','Nhân viên','Tuyến','Km','Ca','Tình trạng','Sự cố','GPS','Nội dung','Có ảnh'];
+  const lines=list.map(e=>[fmtT(e.time),e.worker,e.route,e.km,e.shift,e.cond,e.type,e.gps||'',e.desc,e.photo?'Có':'Không'].map(csvCell).join(','));
+  const text='\uFEFF'+[head.map(csvCell).join(','),...lines].join('\r\n');   // BOM để Excel đọc đúng tiếng Việt
+  await shareOrDownload(new Blob([text],{type:'text/csv;charset=utf-8'}),`nhat-ky-tuan-duong-${stampName()}.csv`,'Nhật ký tuần đường');
+}
+function blobToDataURL(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b);});}
+async function exportBackup(){
+  if(!ENTRIES.length){toast('Chưa có nhật ký để sao lưu');return;}
+  toast('Đang chuẩn bị file sao lưu...');
+  const out=[];
+  for(const e of ENTRIES){const x={...e};if(e.photo)x.photo=await blobToDataURL(e.photo);out.push(x);}
+  const text=JSON.stringify({app:'tuanduong',version:APP_VERSION,exported:new Date().toISOString(),entries:out});
+  await shareOrDownload(new Blob([text],{type:'application/json'}),`tuan-duong-sao-luu-${stampName()}.json`,'Sao lưu nhật ký');
+}
+async function importBackup(inp){
+  const f=inp.files[0]; inp.value=''; if(!f) return;
+  try{
+    const data=JSON.parse(await f.text());
+    if(data.app!=='tuanduong'||!Array.isArray(data.entries)) throw new Error('bad');
+    if(!confirm(`Nhập ${data.entries.length} mục từ file sao lưu? Mục trùng mã sẽ được cập nhật theo file.`)) return;
+    const list=[];
+    for(const x of data.entries){
+      const e={...x};
+      if(typeof x.photo==='string' && x.photo.startsWith('data:')) e.photo=await (await fetch(x.photo)).blob();
+      else e.photo=null;
+      list.push(e);
+    }
+    await dbReplaceAllKeep(list);
+    await loadAll(); render(); toast(`Đã nhập ${list.length} mục`);
+  }catch(err){toast('File sao lưu không hợp lệ');}
+}
+
+/* ---------- Cài đặt ---------- */
+function setHTML(){
+  return `<div class="card">
+    <div class="ch"><h2>Thông tin mặc định</h2></div>
+    <div class="g2">
+      <div><label for="sWorker">Nhân viên tuần đường</label><input id="sWorker" value="${esc(S.worker)}"></div>
+      <div><label for="sRoute">Tuyến đường</label><select id="sRoute">${opts(ROUTES,S.route,'-- Chọn tuyến --')}</select></div>
+    </div>
+    <button class="btn save" type="button" onclick="saveSettingsForm()">Lưu cài đặt</button>
+  </div>
+  <div class="card">
+    <div class="ch"><h2>Sao lưu &amp; xuất dữ liệu</h2></div>
+    <p class="muted">Dữ liệu chỉ nằm trên điện thoại này. Hãy sao lưu thường xuyên và gửi file sao lưu hoặc CSV cho người phụ trách (qua Zalo, email hoặc Drive).</p>
+    <button class="btn block" type="button" onclick="exportCSV()" ${ENTRIES.length?'':'disabled'}>📄 Xuất CSV (mở bằng Excel)</button>
+    <button class="btn block ghost" type="button" onclick="exportBackup()" ${ENTRIES.length?'':'disabled'}>💾 Xuất file sao lưu</button>
+    <label class="btn block ghost" style="margin-top:10px">📥 Nhập file sao lưu<input type="file" accept="application/json,.json" hidden onchange="importBackup(this)"></label>
+  </div>
+  <div class="card">
+    <div class="ch"><h2>Dữ liệu trên máy này</h2></div>
+    <p class="muted">Trên máy này đang có ${ENTRIES.length} mục nhật ký.</p>
+    <div class="warnbox">Xóa dữ liệu sẽ mất toàn bộ nhật ký trên máy này. Hãy xuất file sao lưu trước khi xóa.</div>
+    <button class="btn danger block" type="button" onclick="wipeAll()" ${ENTRIES.length?'':'disabled'}>Xóa toàn bộ dữ liệu trên máy</button>
+  </div>
+  <div class="card">
+    <p class="muted" style="margin:0">Phiên bản ${APP_VERSION}. Mọi nhân viên dùng chung một bộ quyền như nhau; dữ liệu của mỗi người nằm riêng trên máy của họ.</p>
+  </div>`;
+}
+function saveSettingsForm(){
+  S={worker:document.getElementById('sWorker').value.trim(),route:document.getElementById('sRoute').value};
+  saveSettings();toast('Đã lưu cài đặt');
+}
+async function wipeAll(){
+  if(!confirm('Xóa TOÀN BỘ nhật ký trên máy này? Bạn đã xuất file sao lưu chưa?')) return;
+  try{await run('readwrite',s=>s.clear());}catch(e){toast('Không xóa được, thử lại');return;}
+  ENTRIES=[];render();toast('Đã xóa toàn bộ dữ liệu trên máy');
+}
+
+/* ---------- Khung ---------- */
+function render(){
+  renderNav();
+  if(dbError){
+    document.getElementById('app').innerHTML=`<section class="card" role="alert"><div class="ch"><h2>Chưa mở được dữ liệu</h2></div><p>Ứng dụng không thể đọc nhật ký đã lưu trên thiết bị. Dữ liệu hiện có được giữ nguyên; hãy thử tải lại kho dữ liệu.</p><button class="btn" type="button" onclick="retryLoad()">Thử lại</button></section>`;
+    setStatus();return;
+  }
+  document.getElementById('app').innerHTML={log:logHTML,list:listHTML,set:setHTML}[tab]();
+  setStatus();
+}
+function renderNav(){
+  const tabs=[['log','✍️','Ghi nhật ký'],['list','📋','Nhật ký'],['set','⚙️','Cài đặt']];
+  document.getElementById('nav').innerHTML=tabs.map(([k,i,n])=>`<button class="${tab===k?'on':''}" type="button" aria-current="${tab===k?'page':'false'}" onclick="go('${k}')"><span class="i" aria-hidden="true">${i}</span>${n}</button>`).join('');
+}
+function go(t){tab=t;render();window.scrollTo(0,0);}
+function renderLoading(){
+  renderNav();
+  document.getElementById('app').innerHTML='<div class="card loading" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span>Đang mở nhật ký trên thiết bị...</span></div>';
+}
+async function retryLoad(){renderLoading();await loadAll();render();}
+setInterval(()=>{const c=document.getElementById('clock');if(c)c.textContent=fmtT(Date.now());},1000);
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+(async()=>{renderLoading();await loadAll();render();})();
+</script>
+</body>
+</html>
